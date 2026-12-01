@@ -123,14 +123,7 @@ final class ScrollArt
 	{
 		return cached(name, () ->
 		{
-			try
-			{
-				return ImageUtil.loadImageResource(ScrollArt.class, "ui/" + name + ".png");
-			}
-			catch (RuntimeException e)
-			{
-				return null;
-			}
+			return AssetManager.image("ui/" + name + ".png");
 		});
 	}
 

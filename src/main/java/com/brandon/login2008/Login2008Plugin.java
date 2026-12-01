@@ -24,7 +24,7 @@ import org.slf4j.LoggerFactory;
 
 @PluginDescriptor(
 	name = "2008 Login Screen",
-	description = "2008-style login screen with a world switcher, fully self-contained",
+	description = "2008-style login screen with a world switcher, downloads its art on first run",
 	tags = {"login", "2008", "world"}
 )
 public class Login2008Plugin extends Plugin
@@ -36,6 +36,7 @@ public class Login2008Plugin extends Plugin
 	@Inject private Login2008Config config;
 	@Inject private WorldService worldService;
 	@Inject private java.util.concurrent.ScheduledExecutorService executor;
+	@Inject private okhttp3.OkHttpClient httpClient;
 	@Inject private net.runelite.client.config.ConfigManager configManager;
 
 	private WorldScrollWindow scrollWindow;
@@ -67,7 +68,7 @@ public class Login2008Plugin extends Plugin
 	}
 
 	@Override
-	protected void startUp()
+	protected void startUp() throws Exception
 	{
 		homeIndex = -1;
 		loginMode = 0;
@@ -75,7 +76,21 @@ public class Login2008Plugin extends Plugin
 		connectingIdx = -1;
 		lobbyFrames = 0;
 		lastSig = "";
-		clientThread.invoke(this::loadSource);
+		AssetManager.init(getPluginDirectory());
+		executor.execute(() ->
+		{
+			try
+			{
+				AssetManager.ensureAssets(httpClient);
+			}
+			catch (java.io.IOException ex)
+			{
+				log.warn("2008 Login Screen: could not download assets; the default login screen stays", ex);
+				return;
+			}
+			javax.swing.SwingUtilities.invokeLater(ScrollArt::clear);
+			clientThread.invoke(this::loadSource);
+		});
 	}
 
 	@Override
@@ -138,15 +153,18 @@ public class Login2008Plugin extends Plugin
 
 	private void loadSource()
 	{
-		try
+		if (!AssetManager.isReady())
 		{
-			source = ImageUtil.loadImageResource(Login2008Plugin.class, config.background().resource);
-			background = null;
+			return;
 		}
-		catch (RuntimeException ex)
+		BufferedImage img = AssetManager.image(config.background().resource);
+		if (img == null)
 		{
-			log.warn("Could not load login background", ex);
+			log.warn("2008 Login Screen: could not load the login background");
+			return;
 		}
+		source = img;
+		background = null;
 	}
 
 	/**
