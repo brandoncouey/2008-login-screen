@@ -35,6 +35,7 @@ public class Login2008Plugin extends Plugin
 	@Inject private ClientThread clientThread;
 	@Inject private Login2008Config config;
 	@Inject private WorldService worldService;
+	@Inject private java.util.concurrent.ScheduledExecutorService executor;
 	@Inject private net.runelite.client.config.ConfigManager configManager;
 
 	private WorldScrollWindow scrollWindow;
@@ -68,6 +69,12 @@ public class Login2008Plugin extends Plugin
 	@Override
 	protected void startUp()
 	{
+		homeIndex = -1;
+		loginMode = 0;
+		playClicked = false;
+		connectingIdx = -1;
+		lobbyFrames = 0;
+		lastSig = "";
 		clientThread.invoke(this::loadSource);
 	}
 
@@ -78,6 +85,7 @@ public class Login2008Plugin extends Plugin
 		source = null;
 		javax.swing.SwingUtilities.invokeLater(this::disposeScroll);
 		javax.swing.SwingUtilities.invokeLater(this::disposeLogin);
+		javax.swing.SwingUtilities.invokeLater(ScrollArt::clear);
 		clientThread.invoke(() ->
 		{
 			client.setLoginScreen(null);
@@ -124,7 +132,7 @@ public class Login2008Plugin extends Plugin
 	{
 		if ("login2008".equals(e.getGroup()))
 		{
-			loadSource();
+			clientThread.invoke(this::loadSource);
 		}
 	}
 
@@ -504,14 +512,22 @@ public class Login2008Plugin extends Plugin
 			f.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
 	}
 
+	/** Called on the EDT: the world list refresh is a network call, so it runs off the UI thread. */
 	private void refreshWorlds()
 	{
-		worldService.refresh();
-		WorldResult result = worldService.getWorlds();
-		if (result != null && scrollWindow != null)
+		executor.execute(() ->
 		{
-			scrollWindow.setWorlds(result.getWorlds(), client.getWorld());
-		}
+			worldService.refresh();
+			WorldResult result = worldService.getWorlds();
+			int current = client.getWorld();
+			javax.swing.SwingUtilities.invokeLater(() ->
+			{
+				if (result != null && scrollWindow != null)
+				{
+					scrollWindow.setWorlds(result.getWorlds(), current);
+				}
+			});
+		});
 	}
 
 	private void hopTo(int worldId)
