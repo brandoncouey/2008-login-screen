@@ -14,6 +14,12 @@ final class ScrollArt
 	private static final Map<String, BufferedImage> img = new HashMap<>();
 
 	/** The HD sprites are authored at 2x; the client draws them at half size. */
+	/** EDT: drop the cached sprites (plugin shutdown). */
+	static void clear()
+	{
+		img.clear();
+	}
+
 	static BufferedImage half(String name)
 	{
 		return cached("half_" + name, () ->
