@@ -58,6 +58,8 @@ public class Login2008Plugin extends Plugin
 	private java.awt.event.ComponentListener ownerListener;
 
 	private BufferedImage source;
+	/** Bumped on every start and stop, so a download that finishes after shutDown does not reload art. */
+	private final java.util.concurrent.atomic.AtomicInteger session = new java.util.concurrent.atomic.AtomicInteger();
 	private LoginBackground background;
 	private int lastW, lastH;
 
@@ -77,6 +79,7 @@ public class Login2008Plugin extends Plugin
 		lobbyFrames = 0;
 		lastSig = "";
 		AssetManager.init(getPluginDirectory());
+		final int mySession = session.incrementAndGet();
 		executor.execute(() ->
 		{
 			try
@@ -88,6 +91,10 @@ public class Login2008Plugin extends Plugin
 				log.warn("2008 Login Screen: could not download assets; the default login screen stays", ex);
 				return;
 			}
+			if (session.get() != mySession)
+			{
+				return;
+			}
 			javax.swing.SwingUtilities.invokeLater(ScrollArt::clear);
 			clientThread.invoke(this::loadSource);
 		});
@@ -96,6 +103,7 @@ public class Login2008Plugin extends Plugin
 	@Override
 	protected void shutDown()
 	{
+		session.incrementAndGet();
 		background = null;
 		source = null;
 		javax.swing.SwingUtilities.invokeLater(this::disposeScroll);
