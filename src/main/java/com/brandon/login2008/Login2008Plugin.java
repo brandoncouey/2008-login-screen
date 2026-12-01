@@ -24,9 +24,8 @@ import org.slf4j.LoggerFactory;
 
 @PluginDescriptor(
 	name = "2008 Login Screen",
-	description = "2008-style login screen, fully self-contained",
-	tags = {"login", "2008"},
-	enabledByDefault = true
+	description = "2008-style login screen with a world switcher, fully self-contained",
+	tags = {"login", "2008", "world"}
 )
 public class Login2008Plugin extends Plugin
 {
@@ -42,9 +41,6 @@ public class Login2008Plugin extends Plugin
 	private LoginScrollWindow loginWindow;
 	// the client's Play Now button, centre point in the login area's coordinates
 	private static final java.awt.Point PLAY_NOW = new java.awt.Point(382, 263);
-	private final java.util.List<ArtPatchWindow> patches = new java.util.ArrayList<>();
-	// native widgets hidden under the art: the World button (bottom left) and the music icon (bottom right)
-	private static final java.awt.Rectangle[] HIDE = {new java.awt.Rectangle(0, 444, 130, 59), new java.awt.Rectangle(714, 456, 51, 47)};
 	private java.awt.event.ComponentListener loginOwnerListener;
 	/** The login page index the client shows first (the Play Now page); learned on the first login screen. */
 	private volatile int homeIndex = -1;
@@ -185,13 +181,13 @@ public class Login2008Plugin extends Plugin
 			bg.resize(w, h, cx, 0);
 			background = bg;
 			client.setLoginScreen(ImageUtil.getImageSpritePixels(bg.centre(), client));
-			javax.swing.SwingUtilities.invokeLater(() -> { if (loginWindow != null) { loginWindow.repaint(); } patches.forEach(pw -> pw.repaint()); });
+			javax.swing.SwingUtilities.invokeLater(() -> { if (loginWindow != null) { loginWindow.repaint(); } });
 			client.setShouldRenderLoginScreenFire(!config.hideFire());
 			if (w != lastW || h != lastH)
 			{
 				lastW = w;
 				lastH = h;
-				log.info("2008 Login Screen: frame buffer {}x{}, login area at x={}", w, h, cx);
+				log.debug("2008 Login Screen: frame buffer {}x{}, login area at x={}", w, h, cx);
 			}
 		}
 		int[] src = ((DataBufferInt) bg.cover().getRaster().getDataBuffer()).getData();
@@ -210,7 +206,7 @@ public class Login2008Plugin extends Plugin
 			if (homeIndex < 0)
 			{
 				homeIndex = idx;
-				log.info("2008 Login Screen: home login page index {}", idx);
+				log.debug("2008 Login Screen: home login page index {}", idx);
 			}
 			if (idx == homeIndex)
 			{
@@ -226,7 +222,7 @@ public class Login2008Plugin extends Plugin
 				if (playClicked && connectingIdx < 0)
 				{
 					connectingIdx = idx;
-					log.info("2008 Login Screen: connecting page index {}", idx);
+					log.debug("2008 Login Screen: connecting page index {}", idx);
 				}
 				mode = playClicked && idx == connectingIdx ? 3 : 2;
 			}
@@ -244,7 +240,7 @@ public class Login2008Plugin extends Plugin
 		if (!sig.equals(lastSig))
 		{
 			lastSig = sig;
-			log.info("2008 Login Screen: state/index {} -> mode {} (playClicked={})", sig, mode, playClicked);
+			log.debug("2008 Login Screen: state/index {} -> mode {} (playClicked={})", sig, mode, playClicked);
 		}
 		if (mode != 0 && ++retryTick % 30 == 0 && (loginWindow == null || !loginWindow.isVisible() && mode != 2))
 		{
@@ -269,19 +265,18 @@ public class Login2008Plugin extends Plugin
 	{
 		if (mode == 0)
 		{
-			log.info("2008 Login Screen: syncLogin mode 0 (hide)");
+			log.debug("2008 Login Screen: syncLogin mode 0 (hide)");
 			if (loginWindow != null)
 			{
 				loginWindow.setVisible(false);
 			}
-			patches.forEach(w -> w.setVisible(false));
 			return;
 		}
 		java.awt.Canvas canvas = client.getCanvas();
 		java.awt.Window owner = canvas == null ? null : javax.swing.SwingUtilities.getWindowAncestor(canvas);
 		if (owner == null || !canvas.isShowing())
 		{
-			log.info("2008 Login Screen: syncLogin mode {} skipped (owner={} canvasShowing={})", mode, owner != null, canvas.isShowing());
+			log.debug("2008 Login Screen: syncLogin mode {} skipped (owner={} canvasShowing={})", mode, owner != null, canvas.isShowing());
 			return;
 		}
 		if (loginWindow != null && loginWindow.getOwner() != owner)
@@ -313,10 +308,6 @@ public class Login2008Plugin extends Plugin
 				}
 			};
 			owner.addComponentListener(loginOwnerListener);
-			for (java.awt.Rectangle r : new java.awt.Rectangle[0])
-			{
-				patches.add(new ArtPatchWindow(owner, r, this::artPatch));
-			}
 		}
 		clientThread.invoke(() ->
 		{
@@ -324,10 +315,9 @@ public class Login2008Plugin extends Plugin
 			javax.swing.SwingUtilities.invokeLater(() -> { if (loginWindow != null) { loginWindow.setVolumeStep(Math.round(v / 255f * 4)); } });
 		});
 		placeLogin();
-		patches.forEach(w -> w.setVisible(true));
 		loginWindow.setStatus(mode == 3 ? "Connecting to server..." : null);
 		loginWindow.setVisible(mode == 1 || mode == 3);
-		log.info("2008 Login Screen: syncLogin mode {} -> visible={} showing={} bounds={}", mode, loginWindow.isVisible(), loginWindow.isShowing(), loginWindow.getBounds());
+		log.debug("2008 Login Screen: syncLogin mode {} -> visible={} showing={} bounds={}", mode, loginWindow.isVisible(), loginWindow.isShowing(), loginWindow.getBounds());
 	}
 
 	/** EDT */
@@ -412,8 +402,6 @@ public class Login2008Plugin extends Plugin
 			loginWindow.dispose();
 			loginWindow = null;
 		}
-		patches.forEach(java.awt.Window::dispose);
-		patches.clear();
 		loginOwnerListener = null;
 	}
 
